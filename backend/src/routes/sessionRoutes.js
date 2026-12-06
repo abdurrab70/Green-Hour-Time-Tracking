@@ -1,0 +1,13 @@
+import { Router } from "express";
+import protect from "../middleware/authMiddleware.js";
+import { getActiveSession, startSession, pauseSession, resumeSession, stopSession, listSessions, deleteSession } from "../controllers/sessionController.js";
+const router = Router();
+router.use(protect);
+router.get("/active", getActiveSession);
+router.post("/start", startSession);
+router.post("/pause", pauseSession);
+router.post("/resume", resumeSession);
+router.post("/stop", stopSession);
+router.get("/history", listSessions);
+router.delete("/:id", deleteSession);
+export default router;

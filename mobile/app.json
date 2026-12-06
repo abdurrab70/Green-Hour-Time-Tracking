@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Green Hour",
+    "slug": "greenhour",
+    "scheme": [
+      "greenhour",
+      "com.greenhour.app"
+    ],
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash.png",
+      "imageWidth": 160,
+      "resizeMode": "contain",
+      "backgroundColor": "#303943"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.greenhour.app"
+    },
+    "android": {
+      "package": "com.greenhour.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#303943"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "71a35184-a7e4-4bc6-b2c3-b6c2686852d5"
+      }
+    },
+    "icon": "./assets/app-icon.png"
+  }
+}

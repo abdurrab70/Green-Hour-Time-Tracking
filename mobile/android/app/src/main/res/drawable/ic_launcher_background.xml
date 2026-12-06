@@ -1,0 +1,6 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:drawable="@color/splashscreen_background"/>
+  <item android:width="120dp" android:height="120dp" android:gravity="center">
+    <bitmap android:src="@drawable/splashscreen_logo" android:gravity="center"/>
+  </item>
+</layer-list>
