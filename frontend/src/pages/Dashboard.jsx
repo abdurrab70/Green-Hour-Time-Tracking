@@ -1,3 +1,5 @@
+/* eslint-disable react-hooks/set-state-in-effect */
+/* eslint-disable react-hooks/purity */
 /* eslint-disable react-hooks/exhaustive-deps */
 import { useEffect, useMemo, useState } from "react";
 import { io } from "socket.io-client";
@@ -86,8 +88,12 @@ export default function Dashboard() {
   const [deleteSession] = useDeleteSessionMutation();
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeletingRecord, setIsDeletingRecord] = useState(false);
-  // eslint-disable-next-line react-hooks/purity
+   
   const [now, setNow] = useState(Date.now());
+  const [timerAnchor, setTimerAnchor] = useState({
+    baseMs: 0,
+    clientTime: Date.now(),
+  });
   const [note, setNote] = useState("");
   const [showNote, setShowNote] = useState(false);
   const [period, setPeriod] = useState("daily");
@@ -95,6 +101,28 @@ export default function Dashboard() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const session = activeData?.session;
   const history = historyData?.sessions || [];
+
+  // Use the server-calculated duration as the timer baseline. This avoids
+  // comparing the browser clock with the backend's activeStartedAt timestamp.
+  useEffect(() => {
+    if (!session) {
+      setTimerAnchor({
+        baseMs: 0,
+        clientTime: Date.now(),
+      });
+      return;
+    }
+
+    setTimerAnchor({
+      baseMs: session.liveDurationMs ?? session.durationMs ?? 0,
+      clientTime: Date.now(),
+    });
+  }, [
+    session?.liveDurationMs,
+    session?.durationMs,
+    session?.activeStartedAt,
+    session?.status,
+  ]);
   const summary = reportData?.summary || {};
   const liveIncrement =
     session?.status === "running" && reportData?.generatedAt
@@ -122,9 +150,9 @@ export default function Dashboard() {
     return () => socket.disconnect();
   }, [dispatch]);
   const elapsed = session
-    ? (session.durationMs || 0) +
-      (session.status === "running" && session.activeStartedAt
-        ? Math.max(0, now - new Date(session.activeStartedAt).getTime())
+    ? timerAnchor.baseMs +
+      (session.status === "running"
+        ? Math.max(0, now - timerAnchor.clientTime)
         : 0)
     : 0;
   const rawSeries =
@@ -653,7 +681,8 @@ export default function Dashboard() {
             className="confirm-modal-backdrop"
             role="presentation"
             onMouseDown={(event) => {
-              if (event.target === event.currentTarget && !isDeletingRecord) setDeleteTarget(null);
+              if (event.target === event.currentTarget && !isDeletingRecord)
+                setDeleteTarget(null);
             }}
           >
             <section
@@ -662,12 +691,23 @@ export default function Dashboard() {
               aria-modal="true"
               aria-labelledby="delete-record-title"
             >
-              <div className="confirm-modal-icon"><Trash2 size={20} /></div>
+              <div className="confirm-modal-icon">
+                <Trash2 size={20} />
+              </div>
               <p className="eyebrow">DELETE RECORD</p>
               <h2 id="delete-record-title">Delete this work record?</h2>
-              <p className="confirm-modal-copy">This session will be permanently removed from your work history.</p>
+              <p className="confirm-modal-copy">
+                This session will be permanently removed from your work history.
+              </p>
               <div className="confirm-modal-actions">
-                <button type="button" className="secondary-button" disabled={isDeletingRecord} onClick={() => setDeleteTarget(null)}>Cancel</button>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={isDeletingRecord}
+                  onClick={() => setDeleteTarget(null)}
+                >
+                  Cancel
+                </button>
                 <button
                   type="button"
                   className="danger-button"
