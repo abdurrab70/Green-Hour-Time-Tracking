@@ -2424,3 +2424,185 @@ body,
   margin: 0 0 4px;
   padding: 0 10px;
 }
+
+
+/* Focused period-based work history */
+.history-period-tabs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 16px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--color-line);
+}
+.history-period-tab {
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #AEB9C2;
+  font-size: 11px;
+  transition: color .18s ease, background .18s ease, border-color .18s ease;
+}
+.history-period-tab:hover {
+  color: var(--color-text);
+  background: #FFFFFF08;
+}
+.history-period-tab.selected {
+  border-color: #6C8B8C66;
+  background: #A5DDE812;
+  color: var(--color-accent);
+}
+.history-period-list {
+  display: grid;
+  max-height: 440px;
+  overflow-y: auto;
+}
+.history-period-row {
+  display: flex;
+  width: 100%;
+  min-height: 62px;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid #46515B88;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  transition: background .16s ease;
+}
+.history-period-row:hover {
+  background: #FFFFFF08;
+}
+.history-period-date {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+}
+.history-period-date strong {
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.history-period-date small {
+  color: var(--color-secondary);
+  font-size: 10px;
+}
+.history-period-row > svg {
+  color: var(--color-secondary);
+}
+.history-footnote {
+  margin: 13px 0 3px;
+  color: #8F9BA6;
+  font-size: 10px;
+}
+.history-detail-modal {
+  max-height: min(820px, calc(100dvh - 32px));
+}
+.history-detail-days {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 27px 16px;
+}
+.history-detail-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 11px 0;
+  border-bottom: 1px solid #46515B88;
+  font-size: 12px;
+}
+.history-detail-day > span {
+  display: grid;
+  gap: 4px;
+  color: var(--color-text);
+}
+.history-detail-day small {
+  color: var(--color-secondary);
+  font-size: 10px;
+}
+.history-detail-day > strong {
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 560px) {
+  .history-period-tabs { gap: 3px; }
+  .history-period-tab { flex: 1; padding: 0 7px; font-size: 10px; }
+  .history-period-row { min-height: 58px; padding-inline: 7px; }
+  .history-detail-days { padding-inline: 18px; }
+}
+
+
+/* Google account confirmation after the user chooses an account */
+.google-login {
+  border: 1px solid #58636F;
+  border-radius: 50%;
+  background: #FFFFFF08;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+.google-login:hover {
+  border-color: #91A0AA;
+  background: #FFFFFF10;
+  transform: translateY(-1px);
+}
+.google-login:focus-within {
+  outline: 2px solid #A5DDE855;
+  outline-offset: 3px;
+}
+.google-confirm-backdrop {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(9, 14, 19, .72);
+  backdrop-filter: blur(7px);
+}
+.google-confirm-modal {
+  width: min(100%, 390px);
+  padding: 28px;
+  border: 1px solid #53606B;
+  background: var(--color-card);
+  box-shadow: 0 25px 80px #0008;
+  text-align: center;
+}
+.google-confirm-mark {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 17px;
+  place-items: center;
+  border: 1px solid #596570;
+  border-radius: 50%;
+  background: #FFFFFF0A;
+}
+.google-confirm-modal .eyebrow {
+  margin-bottom: 8px;
+  color: var(--color-accent);
+}
+.google-confirm-modal h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 21px;
+  letter-spacing: -.04em;
+}
+.google-confirm-modal > p:not(.eyebrow) {
+  margin: 10px 0 0;
+  color: var(--color-secondary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.google-confirm-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+.google-confirm-actions button {
+  min-width: 112px;
+  min-height: 39px;
+  justify-content: center;
+}

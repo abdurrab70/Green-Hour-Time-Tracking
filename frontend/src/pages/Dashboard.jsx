@@ -54,6 +54,17 @@ const shortDate = (value) =>
   new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(
     new Date(`${value}T12:00:00`),
   );
+const getSocketUrl = () => {
+  if (import.meta.env.VITE_SOCKET_URL) return import.meta.env.VITE_SOCKET_URL;
+  if (import.meta.env.VITE_API_URL) {
+    try {
+      return new URL(import.meta.env.VITE_API_URL).origin;
+    } catch {
+      // Fall through to the local development URL for relative API paths.
+    }
+  }
+  return "http://localhost:5000";
+};
 
 function GithubMark({ size = 19 }) {
   return (
@@ -89,14 +100,16 @@ export default function Dashboard() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeletingRecord, setIsDeletingRecord] = useState(false);
    
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState({ monotonic: performance.now(), wall: Date.now() });
   const [timerAnchor, setTimerAnchor] = useState({
     baseMs: 0,
-    clientTime: Date.now(),
+    clientTime: performance.now(),
   });
   const [note, setNote] = useState("");
   const [showNote, setShowNote] = useState(false);
   const [period, setPeriod] = useState("daily");
+  const [historyPeriod, setHistoryPeriod] = useState("daily");
+  const [historyModal, setHistoryModal] = useState(null);
   const [summaryModal, setSummaryModal] = useState(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const session = activeData?.session;
@@ -108,14 +121,14 @@ export default function Dashboard() {
     if (!session) {
       setTimerAnchor({
         baseMs: 0,
-        clientTime: Date.now(),
+        clientTime: performance.now(),
       });
       return;
     }
 
     setTimerAnchor({
       baseMs: session.liveDurationMs ?? session.durationMs ?? 0,
-      clientTime: Date.now(),
+      clientTime: performance.now(),
     });
   }, [
     session?.liveDurationMs,
@@ -126,7 +139,7 @@ export default function Dashboard() {
   const summary = reportData?.summary || {};
   const liveIncrement =
     session?.status === "running" && reportData?.generatedAt
-      ? Math.max(0, now - reportData.generatedAt)
+      ? Math.max(0, now.wall - reportData.generatedAt)
       : 0;
   const displaySummary = {
     ...summary,
@@ -136,12 +149,15 @@ export default function Dashboard() {
     allTimeMs: (summary.allTimeMs || 0) + liveIncrement,
   };
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const timer = window.setInterval(
+      () => setNow({ monotonic: performance.now(), wall: Date.now() }),
+      200,
+    );
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
     const socket = io(
-      import.meta.env.VITE_SOCKET_URL || "http://localhost:5000",
+      getSocketUrl(),
       { withCredentials: true, transports: ["websocket", "polling"] },
     );
     socket.on("work:updated", () =>
@@ -152,7 +168,7 @@ export default function Dashboard() {
   const elapsed = session
     ? timerAnchor.baseMs +
       (session.status === "running"
-        ? Math.max(0, now - timerAnchor.clientTime)
+        ? Math.max(0, now.monotonic - timerAnchor.clientTime)
         : 0)
     : 0;
   const rawSeries =
@@ -173,6 +189,97 @@ export default function Dashboard() {
       : period === "monthly"
         ? todayParts.slice(0, 7)
         : todayParts.slice(0, 4);
+  const dateKeyFor = (value) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(value));
+  const currentMonthKey = todayParts.slice(0, 7);
+  const currentYearKey = todayParts.slice(0, 4);
+  const sessionsByDay = history.reduce((groups, item) => {
+    const key = dateKeyFor(item.startedAt);
+    (groups[key] ||= []).push(item);
+    return groups;
+  }, {});
+  const sessionsByMonth = history.reduce((groups, item) => {
+    const key = dateKeyFor(item.startedAt).slice(0, 7);
+    (groups[key] ||= []).push(item);
+    return groups;
+  }, {});
+  const currentMonthDateCount = new Date(
+    Number(currentYearKey),
+    Number(currentMonthKey.slice(5, 7)),
+    0,
+  ).getDate();
+  const currentMonthDays = Array.from({ length: currentMonthDateCount }, (_, index) => {
+    const key = `${currentMonthKey}-${String(index + 1).padStart(2, "0")}`;
+    const items = sessionsByDay[key] || [];
+    return {
+      key,
+      label: new Intl.DateTimeFormat(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      }).format(new Date(`${key}T12:00:00`)),
+      durationMs:
+        items.reduce((sum, item) => sum + (item.durationMs || 0), 0) +
+        (key === todayParts && session?.status === "running" ? elapsed : 0),
+      count: items.length + (key === todayParts && session?.status === "running" ? 1 : 0),
+    };
+  }).reverse();
+  const currentYearMonths = (reportData?.monthly || [])
+    .filter((item) => item.month.startsWith(`${currentYearKey}-`))
+    .map((item) => {
+      const items = sessionsByMonth[item.month] || [];
+      const [year, month] = item.month.split("-").map(Number);
+      return {
+        key: item.month,
+        label: new Intl.DateTimeFormat(undefined, {
+          month: "long",
+          year: "numeric",
+        }).format(new Date(year, month - 1, 1)),
+        durationMs: item.durationMs || 0,
+        count: items.length + (item.month === currentMonthKey && session?.status === "running" ? 1 : 0),
+      };
+    })
+    .reverse();
+  const todayHistory = (sessionsByDay[todayParts] || []).sort(
+    (a, b) => new Date(b.startedAt) - new Date(a.startedAt),
+  );
+  const historyModalItems = useMemo(() => {
+    if (!historyModal) return [];
+    if (historyModal.type === "day") {
+      return (sessionsByDay[historyModal.key] || []).slice().sort(
+        (a, b) => new Date(b.startedAt) - new Date(a.startedAt),
+      );
+    }
+    const [year, month] = historyModal.key.split("-").map(Number);
+    const days = new Date(year, month, 0).getDate();
+    return Array.from({ length: days }, (_, index) => {
+      const key = `${historyModal.key}-${String(index + 1).padStart(2, "0")}`;
+      const items = sessionsByDay[key] || [];
+      return {
+        key,
+        label: new Intl.DateTimeFormat(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+        }).format(new Date(year, month - 1, index + 1)),
+        durationMs:
+          items.reduce((sum, item) => sum + (item.durationMs || 0), 0) +
+          (key === todayParts && session?.status === "running" ? elapsed : 0),
+        count: items.length + (key === todayParts && session?.status === "running" ? 1 : 0),
+      };
+    }).reverse();
+  }, [historyModal, history, session?.status, elapsed, todayParts]);
+  const historyRows =
+    historyPeriod === "daily"
+      ? todayHistory
+      : historyPeriod === "monthly"
+        ? currentMonthDays
+        : currentYearMonths;
   const series = rawSeries.map((item) => ({
     ...item,
     durationMs:
@@ -622,60 +729,159 @@ export default function Dashboard() {
         <section className="history-card">
           <div className="section-heading history-heading">
             <div>
-              <p className="eyebrow">RECENT RECORDS</p>
+              <p className="eyebrow">WORK RECORDS</p>
               <h2>Your work history.</h2>
             </div>
             <span className="history-count">
-              {history.length} RECENT SESSIONS
+              {historyPeriod === "daily"
+                ? `${todayHistory.length} TODAY`
+                : historyPeriod === "monthly"
+                  ? `${currentMonthDays.length} DAYS`
+                  : `${currentYearMonths.length} MONTHS`}
             </span>
           </div>
-          {history.length ? (
-            <div className="history-table-wrap">
-              <table className="history-table">
-                <thead>
-                  <tr>
-                    <th>DATE</th>
-                    <th>WORK NOTE</th>
-                    <th>STARTED</th>
-                    <th>DURATION</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.map((item) => (
-                    <tr key={item._id}>
-                      <td>{dateTime(item.startedAt).split(",")[0]}</td>
-                      <td className="history-note">{item.note || "—"}</td>
-                      <td>
-                        {new Intl.DateTimeFormat(undefined, {
-                          timeStyle: "short",
-                        }).format(new Date(item.startedAt))}
-                      </td>
-                      <td className="duration-cell">
-                        {formatDuration(item.durationMs)}
-                      </td>
-                      <td>
-                        <button
-                          className="delete-button"
-                          title="Delete session"
-                          onClick={() => setDeleteTarget(item)}
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <div className="history-period-tabs" role="tablist" aria-label="History period">
+            {[
+              ["daily", "Today"],
+              ["monthly", "This month"],
+              ["yearly", "This year"],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={historyPeriod === value}
+                className={historyPeriod === value ? "history-period-tab selected" : "history-period-tab"}
+                onClick={() => setHistoryPeriod(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {historyPeriod === "daily" ? (
+            todayHistory.length ? (
+              <div className="history-table-wrap">
+                <table className="history-table">
+                  <thead><tr><th>WORK NOTE</th><th>STARTED</th><th>DURATION</th><th /></tr></thead>
+                  <tbody>
+                    {todayHistory.map((item) => (
+                      <tr key={item._id}>
+                        <td className="history-note">{item.note || "Focused work session"}</td>
+                        <td>{new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(new Date(item.startedAt))}</td>
+                        <td className="duration-cell">{formatDuration(item.durationMs)}</td>
+                        <td>
+                          <button className="delete-button" title="Delete session" aria-label="Delete session" onClick={() => setDeleteTarget(item)}>
+                            <Trash2 size={15} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="empty-history">
+                <Clock3 size={25} />
+                <strong>No work sessions today</strong>
+                <span>Today's completed sessions will appear here.</span>
+              </div>
+            )
+          ) : historyRows.length ? (
+            <div className="history-period-list">
+              {historyRows.map((item) => (
+                <button
+                  type="button"
+                  className="history-period-row"
+                  key={item.key}
+                  onClick={() => setHistoryModal({
+                    type: historyPeriod === "monthly" ? "day" : "month",
+                    key: item.key,
+                    label: item.label,
+                    durationMs: item.durationMs,
+                    count: item.count,
+                  })}
+                >
+                  <span className="history-period-date">
+                    <strong>{item.label}</strong>
+                    <small>{historyPeriod === "monthly" ? `${item.count} ${item.count === 1 ? "session" : "sessions"}` : `${item.count} sessions in recent records`}</small>
+                  </span>
+                  <strong className="duration-cell">{formatDuration(item.durationMs)}</strong>
+                  <ArrowUpRight size={16} />
+                </button>
+              ))}
             </div>
           ) : (
             <div className="empty-history">
-              <Clock3 size={25} />
-              <strong>No completed sessions yet</strong>
-              <span>Your saved work sessions will appear here.</span>
+              <CalendarDays size={25} />
+              <strong>No history available for this period</strong>
+              <span>Your tracked time will appear here as you work.</span>
             </div>
           )}
+          <p className="history-footnote">
+            {historyPeriod === "yearly"
+              ? "Select a month to review its day-by-day time summary."
+              : historyPeriod === "monthly"
+                ? "Select a date to view the sessions recorded that day."
+                : "Only sessions from today are shown."}
+          </p>
         </section>
+        {historyModal && (
+          <div className="summary-modal-backdrop" role="presentation" onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setHistoryModal(null);
+          }}>
+            <section className="summary-modal history-detail-modal" role="dialog" aria-modal="true" aria-labelledby="history-detail-title">
+              <header className="summary-modal-header">
+                <div>
+                  <p className="eyebrow">{historyModal.type === "day" ? "DAILY SESSION DETAILS" : "MONTHLY DAILY SUMMARY"}</p>
+                  <h2 id="history-detail-title">{historyModal.label}</h2>
+                  <p>{historyModal.type === "day" ? "Work sessions saved on this date." : "Daily tracked-time totals for this month."}</p>
+                </div>
+                <button type="button" className="summary-modal-close" onClick={() => setHistoryModal(null)} aria-label="Close details"><X size={19} /></button>
+              </header>
+              {historyModal.type === "day" ? (
+                <>
+                  <div className="summary-modal-total">
+                    <span>TOTAL TRACKED TIME</span>
+                    <strong>{formatDuration(historyModalItems.reduce((sum, item) => sum + (item.durationMs || 0), 0))}</strong>
+                    <small>{historyModalItems.length} saved {historyModalItems.length === 1 ? "session" : "sessions"}</small>
+                  </div>
+                  <div className="summary-session-list">
+                    {historyModalItems.length ? historyModalItems.map((item) => (
+                      <article className="summary-session-row" key={item._id}>
+                        <div className="summary-session-icon"><Clock3 size={16} /></div>
+                        <div className="summary-session-info">
+                          <strong>{item.note || "Focused work session"}</strong>
+                          <span>{dateTime(item.startedAt)}</span>
+                        </div>
+                        <strong className="duration-cell">{formatDuration(item.durationMs)}</strong>
+                      </article>
+                    )) : <div className="summary-modal-empty"><Clock3 size={23} /><strong>No saved sessions on this date</strong></div>}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="summary-modal-total">
+                    <span>MONTH TOTAL</span>
+                    <strong>{formatDuration(historyModal.durationMs)}</strong>
+                    <small>{historyModal.count} sessions in recent records</small>
+                  </div>
+                  <div className="history-detail-days">
+                    {historyModalItems.map((day) => (
+                      <div className="history-detail-day" key={day.key}>
+                        <span>{day.label}<small>{day.count} {day.count === 1 ? "session" : "sessions"}</small></span>
+                        <strong>{formatDuration(day.durationMs)}</strong>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+              <footer className="summary-modal-footer">
+                <span>{historyModal.type === "month" ? "Daily totals are calculated from available saved records." : "Session durations are taken from your saved records."}</span>
+                <button type="button" className="secondary-button" onClick={() => setHistoryModal(null)}>Close</button>
+              </footer>
+            </section>
+          </div>
+        )}
         {deleteTarget && (
           <div
             className="confirm-modal-backdrop"
