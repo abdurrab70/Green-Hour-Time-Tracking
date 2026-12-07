@@ -555,7 +555,7 @@ export default function Dashboard() {
                     disabled={resuming}
                   >
                     <Play size={17} fill="currentColor" />
-                    Resume session
+                    Resume
                   </button>
                   <button
                     className="secondary-button"
