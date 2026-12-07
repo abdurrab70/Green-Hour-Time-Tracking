@@ -842,9 +842,6 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
-.timer-active {
-  color: var(--color-accent);
-}
 
 .timer-caption {
   margin: 10px 0 0;

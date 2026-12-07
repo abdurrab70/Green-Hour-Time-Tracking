@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 /* eslint-disable react-hooks/purity */
 /* eslint-disable react-hooks/exhaustive-deps */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -37,7 +37,7 @@ import {
 } from "../features/auth/api";
 
 const formatDuration = (milliseconds = 0, seconds = false) => {
-  const total = Math.max(0, Math.floor(milliseconds / 1000));
+  const total = Math.max(0, seconds ? Math.round(milliseconds / 1000) : Math.floor(milliseconds / 1000));
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const secs = total % 60;
@@ -81,6 +81,34 @@ function GithubMark({ size = 19 }) {
   );
 }
 
+function LiveTimer({ session }) {
+  const signature = `${session?._id || "none"}:${session?.status || "idle"}:${session?.activeStartedAt || ""}:${session?.durationMs || 0}`;
+  const anchorRef = useRef(null);
+  if (!anchorRef.current || anchorRef.current.signature !== signature) {
+    anchorRef.current = {
+      signature,
+      baseMs: session?.liveDurationMs ?? session?.durationMs ?? 0,
+      clientTime: performance.now(),
+    };
+  }
+
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (session?.status !== "running") return undefined;
+    const interval = window.setInterval(() => setTick((value) => value + 1), 100);
+    return () => window.clearInterval(interval);
+  }, [session?._id, session?.status, session?.activeStartedAt]);
+
+  const elapsed = session
+    ? anchorRef.current.baseMs +
+      (session.status === "running"
+        ? Math.max(0, performance.now() - anchorRef.current.clientTime)
+        : 0)
+    : 0;
+
+  return <div className="timer-display">{formatDuration(elapsed, true)}</div>;
+}
+
 export default function Dashboard() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -100,11 +128,6 @@ export default function Dashboard() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeletingRecord, setIsDeletingRecord] = useState(false);
    
-  const [now, setNow] = useState({ monotonic: performance.now(), wall: Date.now() });
-  const [timerAnchor, setTimerAnchor] = useState({
-    baseMs: 0,
-    clientTime: performance.now(),
-  });
   const [note, setNote] = useState("");
   const [showNote, setShowNote] = useState(false);
   const [period, setPeriod] = useState("daily");
@@ -115,62 +138,11 @@ export default function Dashboard() {
   const session = activeData?.session;
   const history = historyData?.sessions || [];
 
-  // Use the server-calculated duration as the timer baseline. This avoids
-  // comparing the browser clock with the backend's activeStartedAt timestamp.
-  useEffect(() => {
-    if (!session) {
-      setTimerAnchor({
-        baseMs: 0,
-        clientTime: performance.now(),
-      });
-      return;
-    }
-
-    setTimerAnchor({
-      baseMs: session.liveDurationMs ?? session.durationMs ?? 0,
-      clientTime: performance.now(),
-    });
-  }, [
-    session?.liveDurationMs,
-    session?.durationMs,
-    session?.activeStartedAt,
-    session?.status,
-  ]);
   const summary = reportData?.summary || {};
-  const liveIncrement =
-    session?.status === "running" && reportData?.generatedAt
-      ? Math.max(0, now.wall - reportData.generatedAt)
-      : 0;
-  const displaySummary = {
-    ...summary,
-    todayMs: (summary.todayMs || 0) + liveIncrement,
-    monthMs: (summary.monthMs || 0) + liveIncrement,
-    yearMs: (summary.yearMs || 0) + liveIncrement,
-    allTimeMs: (summary.allTimeMs || 0) + liveIncrement,
-  };
-  useEffect(() => {
-    const timer = window.setInterval(
-      () => setNow({ monotonic: performance.now(), wall: Date.now() }),
-      200,
-    );
-    return () => window.clearInterval(timer);
-  }, []);
-  useEffect(() => {
-    const socket = io(
-      getSocketUrl(),
-      { withCredentials: true, transports: ["websocket", "polling"] },
-    );
-    socket.on("work:updated", () =>
-      dispatch(api.util.invalidateTags(["Session", "History", "Reports"])),
-    );
-    return () => socket.disconnect();
-  }, [dispatch]);
-  const elapsed = session
-    ? timerAnchor.baseMs +
-      (session.status === "running"
-        ? Math.max(0, now.monotonic - timerAnchor.clientTime)
-        : 0)
-    : 0;
+  const displaySummary = summary;
+  // Keep the dashboard render cycle independent from the live clock. The
+  // timer owns its own small update loop in LiveTimer.
+  const elapsed = session?.liveDurationMs ?? session?.durationMs ?? 0;
   const rawSeries =
     period === "daily"
       ? reportData?.daily || []
@@ -183,12 +155,6 @@ export default function Dashboard() {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
-  const currentPeriodKey =
-    period === "daily"
-      ? todayParts
-      : period === "monthly"
-        ? todayParts.slice(0, 7)
-        : todayParts.slice(0, 4);
   const dateKeyFor = (value) =>
     new Intl.DateTimeFormat("en-CA", {
       timeZone: timezone,
@@ -282,15 +248,7 @@ export default function Dashboard() {
         : currentYearMonths;
   const series = rawSeries.map((item) => ({
     ...item,
-    durationMs:
-      (item.durationMs || 0) +
-      ((period === "daily"
-        ? item.date
-        : period === "monthly"
-          ? item.month
-          : item.year) === currentPeriodKey
-        ? liveIncrement
-        : 0),
+    durationMs: item.durationMs || 0,
   }));
   const chartMax = Math.max(1, ...series.map((item) => item.durationMs || 0));
   const chartLabel = (item) =>
@@ -546,11 +504,7 @@ export default function Dashboard() {
               </div>
               <span className="session-index">GH / TIMER</span>
             </div>
-            <div
-              className={`timer-display ${session?.status === "running" ? "timer-active" : ""}`}
-            >
-              {formatDuration(elapsed, true)}
-            </div>
+            <LiveTimer session={session} />
             <p className="timer-caption">
               {session?.status === "running"
                 ? "Your time is being recorded."
