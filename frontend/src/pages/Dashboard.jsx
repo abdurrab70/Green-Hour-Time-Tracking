@@ -11,7 +11,6 @@ import {
   CalendarDays,
   Clock3,
   Download,
-  Mail,
   LogOut,
   Pause,
   Play,
@@ -31,7 +30,6 @@ import {
   useGetReportsQuery,
   useLogoutMutation,
   usePauseSessionMutation,
-  useSendContactMessageMutation,
   useResumeSessionMutation,
   useStartSessionMutation,
   useStopSessionMutation,
@@ -82,6 +80,18 @@ function GithubMark({ size = 19 }) {
   );
 }
 
+function GmailMark({ size = 20 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path fill="#4285F4" d="M2.5 6.4v11.1c0 .9.7 1.6 1.6 1.6h2.1V8.2L4.1 6.8 2.5 6.4Z" />
+      <path fill="#34A853" d="M17.8 19.1h2.1c.9 0 1.6-.7 1.6-1.6V6.4l-1.6.4-2.1 1.4v10.9Z" />
+      <path fill="#EA4335" d="M17.8 5.2v3l3.7-2.8V4.7c0-1.7-1.9-2.7-3.3-1.7L12 7.6 5.8 3C4.4 2 2.5 3 2.5 4.7v.7l3.7 2.8v-3L12 9.7l5.8-4.5Z" />
+      <path fill="#C5221F" d="M17.8 5.2v3l3.7-2.8V4.7c0-1.7-1.9-2.7-3.3-1.7L17.8 5.2Z" />
+      <path fill="#FBBC04" d="M2.5 5.4v1l3.7 2.8V6.1L4.1 4.7 2.5 5.4Z" />
+    </svg>
+  );
+}
+
 function LiveTimer({ session }) {
   const signature = `${session?._id || "none"}:${session?.status || "idle"}:${session?.activeStartedAt || ""}:${session?.durationMs || 0}`;
   const anchorRef = useRef(null);
@@ -126,7 +136,6 @@ export default function Dashboard() {
   const [stopSession, { isLoading: stopping }] = useStopSessionMutation();
   const [logout, { isLoading: signingOut }] = useLogoutMutation();
   const [deleteSession] = useDeleteSessionMutation();
-  const [sendContactMessage, { isLoading: isSendingContact }] = useSendContactMessageMutation();
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeletingRecord, setIsDeletingRecord] = useState(false);
    
@@ -137,9 +146,6 @@ export default function Dashboard() {
   const [historyModal, setHistoryModal] = useState(null);
   const [summaryModal, setSummaryModal] = useState(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [contactOpen, setContactOpen] = useState(false);
-  const [contactSubject, setContactSubject] = useState("");
-  const [contactMessage, setContactMessage] = useState("");
   const session = activeData?.session;
   const history = historyData?.sessions || [];
 
@@ -179,27 +185,22 @@ export default function Dashboard() {
     (groups[key] ||= []).push(item);
     return groups;
   }, {});
-  const currentMonthDateCount = new Date(
-    Number(currentYearKey),
-    Number(currentMonthKey.slice(5, 7)),
-    0,
-  ).getDate();
-  const currentMonthDays = Array.from({ length: currentMonthDateCount }, (_, index) => {
-    const key = `${currentMonthKey}-${String(index + 1).padStart(2, "0")}`;
+  // Show only dates that have arrived in the current month. Today stays first,
+  // followed by previous dates in descending order (e.g. 8, 7, 6...).
+  // Future dates are added automatically when their day arrives.
+  const currentMonthDayNumber = Number(todayParts.slice(8, 10));
+  const currentMonthDays = Array.from({ length: currentMonthDayNumber }, (_, index) => {
+    const dayNumber = currentMonthDayNumber - index;
+    const key = `${currentMonthKey}-${String(dayNumber).padStart(2, "0")}`;
     const items = sessionsByDay[key] || [];
     return {
       key,
-      label: String(index + 1),
+      label: String(dayNumber),
       durationMs:
         items.reduce((sum, item) => sum + (item.durationMs || 0), 0) +
         (key === todayParts && session?.status === "running" ? elapsed : 0),
       count: items.length + (key === todayParts && session?.status === "running" ? 1 : 0),
     };
-  }).sort((a, b) => {
-    // Keep today's live date pinned at the top; all remaining dates stay ascending.
-    if (a.key === todayParts) return -1;
-    if (b.key === todayParts) return 1;
-    return a.key.localeCompare(b.key);
   });
   const currentYearMonths = (reportData?.monthly || [])
     .filter((item) => item.month.startsWith(`${currentYearKey}-`))
@@ -362,27 +363,6 @@ export default function Dashboard() {
       toast.error("Could not sign out. Try again.");
     }
   };
-  const handleContactSubmit = async (event) => {
-    event.preventDefault();
-    const subject = contactSubject.trim();
-    const message = contactMessage.trim();
-    if (!subject || !message) return toast.error("Please enter a subject and message.");
-    try {
-      const result = await sendContactMessage({ subject, message }).unwrap();
-      toast.success(result?.message || "Your message has been sent.");
-      setContactSubject("");
-      setContactMessage("");
-      setContactOpen(false);
-    } catch (error) {
-      toast.error(error?.data?.message || "Could not send your message. Please try again.");
-    }
-  };
-  useEffect(() => {
-    if (!contactOpen) return undefined;
-    const onKeyDown = (event) => { if (event.key === "Escape") setContactOpen(false); };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [contactOpen]);
 
   const greeting =
     new Date().getHours() < 12
@@ -1007,38 +987,6 @@ export default function Dashboard() {
             </section>
           </div>
         )}
-        {contactOpen && (
-          <div className="summary-modal-backdrop contact-modal-backdrop" role="presentation" onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !isSendingContact) setContactOpen(false);
-          }}>
-            <section className="summary-modal contact-modal" role="dialog" aria-modal="true" aria-labelledby="contact-modal-title">
-              <header className="summary-modal-header">
-                <div>
-                  <p className="eyebrow">GET IN TOUCH</p>
-                  <h2 id="contact-modal-title">Send a message.</h2>
-                  <p>Your message will be delivered directly to the Green Hour developer.</p>
-                </div>
-                <button type="button" className="summary-modal-close" onClick={() => !isSendingContact && setContactOpen(false)} aria-label="Close contact form"><X size={19} /></button>
-              </header>
-              <form className="contact-form" onSubmit={handleContactSubmit}>
-                <label htmlFor="contact-from">Your email</label>
-                <input id="contact-from" type="email" value={user?.email || ""} readOnly aria-readonly="true" />
-                <label htmlFor="contact-to">To</label>
-                <input id="contact-to" type="email" value={import.meta.env.VITE_DEVELOPER_EMAIL || "Developer email (configure VITE_DEVELOPER_EMAIL)"} readOnly aria-readonly="true" />
-                <label htmlFor="contact-subject">Subject</label>
-                <input id="contact-subject" type="text" maxLength={120} placeholder="What would you like to discuss?" value={contactSubject} onChange={(event) => setContactSubject(event.target.value)} required />
-                <label htmlFor="contact-message">Message</label>
-                <textarea id="contact-message" rows={5} maxLength={5000} placeholder="Write your message here..." value={contactMessage} onChange={(event) => setContactMessage(event.target.value)} required />
-                <div className="contact-form-footer">
-                  <span>Your account email will be included as the reply address.</span>
-                  <button type="submit" className="primary-button contact-send-button" disabled={isSendingContact || !user?.email}>
-                    <Mail size={16} /> {isSendingContact ? "Sending…" : "Send message"}
-                  </button>
-                </div>
-              </form>
-            </section>
-          </div>
-        )}
         <footer className="dashboard-footer">
           <div className="footer-brand-copy">
             <strong>Green Hour</strong>
@@ -1076,16 +1024,16 @@ export default function Dashboard() {
                 <GithubMark size={19} />
                 <span>GitHub</span>
               </a>
-              <button
-                type="button"
-                className="footer-email-button"
-                onClick={() => setContactOpen(true)}
-                aria-label="Send an email to the developer"
-                title="Email"
+              <a
+                href="https://mail.google.com/mail/?view=cm&fs=1&to=cse.abdur.rab@gmail.com"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Email the developer with Gmail"
+                title="Gmail"
               >
-                <Mail size={19} />
-                <span>Email</span>
-              </button>
+                <GmailMark size={20} />
+                <span>Gmail</span>
+              </a>
             </div>
           </div>
         </footer>
