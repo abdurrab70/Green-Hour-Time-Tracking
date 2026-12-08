@@ -7,6 +7,7 @@ export const api = createApi({
   tagTypes: ["Auth", "Session", "History", "Reports"],
   endpoints: (builder) => ({
     getMe: builder.query({ query: () => "/auth/me", providesTags: ["Auth"] }),
+    sendContactMessage: builder.mutation({ query: (body) => ({ url: "/contact", method: "POST", data: body }) }),
     register: builder.mutation({ query: (body) => ({ url: "/auth/register", method: "POST", data: body }), invalidatesTags: ["Auth"] }),
     login: builder.mutation({ query: (body) => ({ url: "/auth/login", method: "POST", data: body }), invalidatesTags: ["Auth"] }),
     googleLogin: builder.mutation({ query: (credential) => ({ url: "/auth/google", method: "POST", data: { credential } }), invalidatesTags: ["Auth"] }),
@@ -83,7 +84,7 @@ export const api = createApi({
 });
 
 export const {
-  useGetMeQuery, useRegisterMutation, useLoginMutation, useGoogleLoginMutation, useLogoutMutation,
+  useGetMeQuery, useRegisterMutation, useLoginMutation, useGoogleLoginMutation, useLogoutMutation, useSendContactMessageMutation,
   useForgotPasswordMutation, useResetPasswordMutation, useMagicLoginMutation,
   useGetActiveSessionQuery, useStartSessionMutation, usePauseSessionMutation, useResumeSessionMutation,
   useStopSessionMutation, useGetHistoryQuery, useDeleteSessionMutation, useGetReportsQuery,

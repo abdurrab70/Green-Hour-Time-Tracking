@@ -33,9 +33,9 @@ const getTransporter = () => {
   return transporter;
 };
 
-export const sendAuthEmail = async ({ to, subject, html, text, attachments = [] }) => {
+export const sendAuthEmail = async ({ to, subject, html, text, attachments = [], replyTo }) => {
   const from = process.env.EMAIL_FROM || `Green Hour <${process.env.SMTP_USER}>`;
-  return getTransporter().sendMail({ from, to, subject, html, text, attachments });
+  return getTransporter().sendMail({ from, to, subject, html, text, attachments, ...(replyTo ? { replyTo } : {}) });
 };
 
 export const verifySmtpConnection = async () => getTransporter().verify();

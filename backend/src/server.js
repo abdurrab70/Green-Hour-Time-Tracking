@@ -11,6 +11,7 @@ import { Server } from "socket.io";
 import authRoutes from "./routes/authRoutes.js";
 import sessionRoutes from "./routes/sessionRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
+import contactRoutes from "./routes/contactRoutes.js";
 import { setIO } from "./utils/socket.js";
 import User from "./models/User.js";
 import WorkSession from "./models/WorkSession.js";
@@ -58,6 +59,7 @@ app.get("/api/health", (_req, res) => res.json({
 app.use("/api/auth", authRoutes);
 app.use("/api/sessions", sessionRoutes);
 app.use("/api/reports", reportRoutes);
+app.use("/api/contact", contactRoutes);
 app.use((_req, res) => res.status(404).json({ success: false, message: "The requested route was not found." }));
 app.use((err, _req, res, _next) => {
   console.error("Server error:", err);
