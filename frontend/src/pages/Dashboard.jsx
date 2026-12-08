@@ -31,6 +31,7 @@ import {
   useGetReportsQuery,
   useLogoutMutation,
   usePauseSessionMutation,
+  useSendContactMessageMutation,
   useResumeSessionMutation,
   useStartSessionMutation,
   useStopSessionMutation,
