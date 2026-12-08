@@ -18,6 +18,7 @@ import {
   Square,
   Trash2,
   X,
+  Mail,
 } from "lucide-react";
 import BrandMark from "../components/BrandMark";
 import toast from "react-hot-toast";
@@ -36,7 +37,10 @@ import {
 } from "../features/auth/api";
 
 const formatDuration = (milliseconds = 0, seconds = false) => {
-  const total = Math.max(0, seconds ? Math.round(milliseconds / 1000) : Math.floor(milliseconds / 1000));
+  const total = Math.max(
+    0,
+    seconds ? Math.round(milliseconds / 1000) : Math.floor(milliseconds / 1000),
+  );
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const secs = total % 60;
@@ -80,7 +84,6 @@ function GithubMark({ size = 19 }) {
   );
 }
 
-
 function LiveTimer({ session }) {
   const signature = `${session?._id || "none"}:${session?.status || "idle"}:${session?.activeStartedAt || ""}:${session?.durationMs || 0}`;
   const anchorRef = useRef(null);
@@ -95,7 +98,10 @@ function LiveTimer({ session }) {
   const [, setTick] = useState(0);
   useEffect(() => {
     if (session?.status !== "running") return undefined;
-    const interval = window.setInterval(() => setTick((value) => value + 1), 100);
+    const interval = window.setInterval(
+      () => setTick((value) => value + 1),
+      100,
+    );
     return () => window.clearInterval(interval);
   }, [session?._id, session?.status, session?.activeStartedAt]);
 
@@ -127,7 +133,7 @@ export default function Dashboard() {
   const [deleteSession] = useDeleteSessionMutation();
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeletingRecord, setIsDeletingRecord] = useState(false);
-   
+
   const [note, setNote] = useState("");
   const [showNote, setShowNote] = useState(false);
   const [period, setPeriod] = useState("daily");
@@ -178,19 +184,24 @@ export default function Dashboard() {
   // followed by previous dates in descending order (e.g. 8, 7, 6...).
   // Future dates are added automatically when their day arrives.
   const currentMonthDayNumber = Number(todayParts.slice(8, 10));
-  const currentMonthDays = Array.from({ length: currentMonthDayNumber }, (_, index) => {
-    const dayNumber = currentMonthDayNumber - index;
-    const key = `${currentMonthKey}-${String(dayNumber).padStart(2, "0")}`;
-    const items = sessionsByDay[key] || [];
-    return {
-      key,
-      label: String(dayNumber),
-      durationMs:
-        items.reduce((sum, item) => sum + (item.durationMs || 0), 0) +
-        (key === todayParts && session?.status === "running" ? elapsed : 0),
-      count: items.length + (key === todayParts && session?.status === "running" ? 1 : 0),
-    };
-  });
+  const currentMonthDays = Array.from(
+    { length: currentMonthDayNumber },
+    (_, index) => {
+      const dayNumber = currentMonthDayNumber - index;
+      const key = `${currentMonthKey}-${String(dayNumber).padStart(2, "0")}`;
+      const items = sessionsByDay[key] || [];
+      return {
+        key,
+        label: String(dayNumber),
+        durationMs:
+          items.reduce((sum, item) => sum + (item.durationMs || 0), 0) +
+          (key === todayParts && session?.status === "running" ? elapsed : 0),
+        count:
+          items.length +
+          (key === todayParts && session?.status === "running" ? 1 : 0),
+      };
+    },
+  );
   const currentYearMonths = (reportData?.monthly || [])
     .filter((item) => item.month.startsWith(`${currentYearKey}-`))
     .map((item) => {
@@ -203,7 +214,11 @@ export default function Dashboard() {
           year: "numeric",
         }).format(new Date(year, month - 1, 1)),
         durationMs: item.durationMs || 0,
-        count: items.length + (item.month === currentMonthKey && session?.status === "running" ? 1 : 0),
+        count:
+          items.length +
+          (item.month === currentMonthKey && session?.status === "running"
+            ? 1
+            : 0),
       };
     })
     .sort((a, b) => {
@@ -218,9 +233,9 @@ export default function Dashboard() {
   const historyModalItems = useMemo(() => {
     if (!historyModal) return [];
     if (historyModal.type === "day") {
-      return (sessionsByDay[historyModal.key] || []).slice().sort(
-        (a, b) => new Date(b.startedAt) - new Date(a.startedAt),
-      );
+      return (sessionsByDay[historyModal.key] || [])
+        .slice()
+        .sort((a, b) => new Date(b.startedAt) - new Date(a.startedAt));
     }
     const [year, month] = historyModal.key.split("-").map(Number);
     const days = new Date(year, month, 0).getDate();
@@ -234,7 +249,9 @@ export default function Dashboard() {
         durationMs:
           items.reduce((sum, item) => sum + (item.durationMs || 0), 0) +
           (key === todayParts && session?.status === "running" ? elapsed : 0),
-        count: items.length + (key === todayParts && session?.status === "running" ? 1 : 0),
+        count:
+          items.length +
+          (key === todayParts && session?.status === "running" ? 1 : 0),
       };
     });
   }, [historyModal, history, session?.status, elapsed, todayParts]);
@@ -693,7 +710,11 @@ export default function Dashboard() {
                   : `${currentYearMonths.length} MONTHS`}
             </span>
           </div>
-          <div className="history-period-tabs" role="tablist" aria-label="History period">
+          <div
+            className="history-period-tabs"
+            role="tablist"
+            aria-label="History period"
+          >
             {[
               ["daily", "Today"],
               ["monthly", "This month"],
@@ -704,7 +725,11 @@ export default function Dashboard() {
                 type="button"
                 role="tab"
                 aria-selected={historyPeriod === value}
-                className={historyPeriod === value ? "history-period-tab selected" : "history-period-tab"}
+                className={
+                  historyPeriod === value
+                    ? "history-period-tab selected"
+                    : "history-period-tab"
+                }
                 onClick={() => setHistoryPeriod(value)}
               >
                 {label}
@@ -715,15 +740,35 @@ export default function Dashboard() {
             todayHistory.length ? (
               <div className="history-table-wrap">
                 <table className="history-table">
-                  <thead><tr><th>WORK NOTE</th><th>STARTED</th><th>DURATION</th><th /></tr></thead>
+                  <thead>
+                    <tr>
+                      <th>WORK NOTE</th>
+                      <th>STARTED</th>
+                      <th>DURATION</th>
+                      <th />
+                    </tr>
+                  </thead>
                   <tbody>
                     {todayHistory.map((item) => (
                       <tr key={item._id}>
-                        <td className="history-note">{item.note || "Focused work session"}</td>
-                        <td>{new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(new Date(item.startedAt))}</td>
-                        <td className="duration-cell">{formatDuration(item.durationMs)}</td>
+                        <td className="history-note">
+                          {item.note || "Focused work session"}
+                        </td>
                         <td>
-                          <button className="delete-button" title="Delete session" aria-label="Delete session" onClick={() => setDeleteTarget(item)}>
+                          {new Intl.DateTimeFormat(undefined, {
+                            timeStyle: "short",
+                          }).format(new Date(item.startedAt))}
+                        </td>
+                        <td className="duration-cell">
+                          {formatDuration(item.durationMs)}
+                        </td>
+                        <td>
+                          <button
+                            className="delete-button"
+                            title="Delete session"
+                            aria-label="Delete session"
+                            onClick={() => setDeleteTarget(item)}
+                          >
                             <Trash2 size={15} />
                           </button>
                         </td>
@@ -746,19 +791,27 @@ export default function Dashboard() {
                   type="button"
                   className="history-period-row"
                   key={item.key}
-                  onClick={() => setHistoryModal({
-                    type: historyPeriod === "monthly" ? "day" : "month",
-                    key: item.key,
-                    label: item.label,
-                    durationMs: item.durationMs,
-                    count: item.count,
-                  })}
+                  onClick={() =>
+                    setHistoryModal({
+                      type: historyPeriod === "monthly" ? "day" : "month",
+                      key: item.key,
+                      label: item.label,
+                      durationMs: item.durationMs,
+                      count: item.count,
+                    })
+                  }
                 >
                   <span className="history-period-date">
                     <strong>{item.label}</strong>
-                    <small>{historyPeriod === "monthly" ? `${item.count} ${item.count === 1 ? "session" : "sessions"}` : `${item.count} sessions in recent records`}</small>
+                    <small>
+                      {historyPeriod === "monthly"
+                        ? `${item.count} ${item.count === 1 ? "session" : "sessions"}`
+                        : `${item.count} sessions in recent records`}
+                    </small>
                   </span>
-                  <strong className="duration-cell">{formatDuration(item.durationMs)}</strong>
+                  <strong className="duration-cell">
+                    {formatDuration(item.durationMs)}
+                  </strong>
                   <ArrowUpRight size={16} />
                 </button>
               ))}
@@ -779,36 +832,83 @@ export default function Dashboard() {
           </p>
         </section>
         {historyModal && (
-          <div className="summary-modal-backdrop" role="presentation" onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setHistoryModal(null);
-          }}>
-            <section className="summary-modal history-detail-modal" role="dialog" aria-modal="true" aria-labelledby="history-detail-title">
+          <div
+            className="summary-modal-backdrop"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setHistoryModal(null);
+            }}
+          >
+            <section
+              className="summary-modal history-detail-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="history-detail-title"
+            >
               <header className="summary-modal-header">
                 <div>
-                  <p className="eyebrow">{historyModal.type === "day" ? "DAILY SESSION DETAILS" : "MONTHLY DAILY SUMMARY"}</p>
+                  <p className="eyebrow">
+                    {historyModal.type === "day"
+                      ? "DAILY SESSION DETAILS"
+                      : "MONTHLY DAILY SUMMARY"}
+                  </p>
                   <h2 id="history-detail-title">{historyModal.label}</h2>
-                  <p>{historyModal.type === "day" ? "Work sessions saved on this date." : "Daily tracked-time totals for this month."}</p>
+                  <p>
+                    {historyModal.type === "day"
+                      ? "Work sessions saved on this date."
+                      : "Daily tracked-time totals for this month."}
+                  </p>
                 </div>
-                <button type="button" className="summary-modal-close" onClick={() => setHistoryModal(null)} aria-label="Close details"><X size={19} /></button>
+                <button
+                  type="button"
+                  className="summary-modal-close"
+                  onClick={() => setHistoryModal(null)}
+                  aria-label="Close details"
+                >
+                  <X size={19} />
+                </button>
               </header>
               {historyModal.type === "day" ? (
                 <>
                   <div className="summary-modal-total">
                     <span>TOTAL TRACKED TIME</span>
-                    <strong>{formatDuration(historyModalItems.reduce((sum, item) => sum + (item.durationMs || 0), 0))}</strong>
-                    <small>{historyModalItems.length} saved {historyModalItems.length === 1 ? "session" : "sessions"}</small>
+                    <strong>
+                      {formatDuration(
+                        historyModalItems.reduce(
+                          (sum, item) => sum + (item.durationMs || 0),
+                          0,
+                        ),
+                      )}
+                    </strong>
+                    <small>
+                      {historyModalItems.length} saved{" "}
+                      {historyModalItems.length === 1 ? "session" : "sessions"}
+                    </small>
                   </div>
                   <div className="summary-session-list">
-                    {historyModalItems.length ? historyModalItems.map((item) => (
-                      <article className="summary-session-row" key={item._id}>
-                        <div className="summary-session-icon"><Clock3 size={16} /></div>
-                        <div className="summary-session-info">
-                          <strong>{item.note || "Focused work session"}</strong>
-                          <span>{dateTime(item.startedAt)}</span>
-                        </div>
-                        <strong className="duration-cell">{formatDuration(item.durationMs)}</strong>
-                      </article>
-                    )) : <div className="summary-modal-empty"><Clock3 size={23} /><strong>No saved sessions on this date</strong></div>}
+                    {historyModalItems.length ? (
+                      historyModalItems.map((item) => (
+                        <article className="summary-session-row" key={item._id}>
+                          <div className="summary-session-icon">
+                            <Clock3 size={16} />
+                          </div>
+                          <div className="summary-session-info">
+                            <strong>
+                              {item.note || "Focused work session"}
+                            </strong>
+                            <span>{dateTime(item.startedAt)}</span>
+                          </div>
+                          <strong className="duration-cell">
+                            {formatDuration(item.durationMs)}
+                          </strong>
+                        </article>
+                      ))
+                    ) : (
+                      <div className="summary-modal-empty">
+                        <Clock3 size={23} />
+                        <strong>No saved sessions on this date</strong>
+                      </div>
+                    )}
                   </div>
                 </>
               ) : (
@@ -816,12 +916,20 @@ export default function Dashboard() {
                   <div className="summary-modal-total">
                     <span>MONTH TOTAL</span>
                     <strong>{formatDuration(historyModal.durationMs)}</strong>
-                    <small>{historyModal.count} sessions in recent records</small>
+                    <small>
+                      {historyModal.count} sessions in recent records
+                    </small>
                   </div>
                   <div className="history-detail-days">
                     {historyModalItems.map((day) => (
                       <div className="history-detail-day" key={day.key}>
-                        <span>{day.label}<small>{day.count} {day.count === 1 ? "session" : "sessions"}</small></span>
+                        <span>
+                          {day.label}
+                          <small>
+                            {day.count}{" "}
+                            {day.count === 1 ? "session" : "sessions"}
+                          </small>
+                        </span>
                         <strong>{formatDuration(day.durationMs)}</strong>
                       </div>
                     ))}
@@ -829,8 +937,18 @@ export default function Dashboard() {
                 </>
               )}
               <footer className="summary-modal-footer">
-                <span>{historyModal.type === "month" ? "Daily totals are calculated from available saved records." : "Session durations are taken from your saved records."}</span>
-                <button type="button" className="secondary-button" onClick={() => setHistoryModal(null)}>Close</button>
+                <span>
+                  {historyModal.type === "month"
+                    ? "Daily totals are calculated from available saved records."
+                    : "Session durations are taken from your saved records."}
+                </span>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setHistoryModal(null)}
+                >
+                  Close
+                </button>
               </footer>
             </section>
           </div>
