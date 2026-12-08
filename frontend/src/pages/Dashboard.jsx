@@ -80,17 +80,6 @@ function GithubMark({ size = 19 }) {
   );
 }
 
-function GmailMark({ size = 20 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path fill="#4285F4" d="M2.5 6.4v11.1c0 .9.7 1.6 1.6 1.6h2.1V8.2L4.1 6.8 2.5 6.4Z" />
-      <path fill="#34A853" d="M17.8 19.1h2.1c.9 0 1.6-.7 1.6-1.6V6.4l-1.6.4-2.1 1.4v10.9Z" />
-      <path fill="#EA4335" d="M17.8 5.2v3l3.7-2.8V4.7c0-1.7-1.9-2.7-3.3-1.7L12 7.6 5.8 3C4.4 2 2.5 3 2.5 4.7v.7l3.7 2.8v-3L12 9.7l5.8-4.5Z" />
-      <path fill="#C5221F" d="M17.8 5.2v3l3.7-2.8V4.7c0-1.7-1.9-2.7-3.3-1.7L17.8 5.2Z" />
-      <path fill="#FBBC04" d="M2.5 5.4v1l3.7 2.8V6.1L4.1 4.7 2.5 5.4Z" />
-    </svg>
-  );
-}
 
 function LiveTimer({ session }) {
   const signature = `${session?._id || "none"}:${session?.status || "idle"}:${session?.activeStartedAt || ""}:${session?.durationMs || 0}`;
@@ -1029,10 +1018,9 @@ export default function Dashboard() {
                 target="_blank"
                 rel="noreferrer"
                 aria-label="Email the developer with Gmail"
-                title="Gmail"
+                title="Email"
               >
-                <GmailMark size={20} />
-                <span>Gmail</span>
+                <Mail size={19} />
               </a>
             </div>
           </div>

@@ -162,3 +162,8 @@ The interface uses square corners (no border radius).
 ## Production deployment
 
 See [DEPLOYMENT-GUIDE.md](./DEPLOYMENT-GUIDE.md) for local environment setup, Render backend deployment, Vercel web deployment, Android APK builds, GitHub Releases, and production testing. The guide also explains how to configure the website's APK download link and the mobile app's website link.
+
+
+### Developer Gmail link
+
+The footer Gmail icon opens a new Gmail compose window addressed to `cse.abdur.rab@gmail.com`. The user writes and sends the message from their own Gmail account; no SMTP or frontend email environment variable is required for this link.
